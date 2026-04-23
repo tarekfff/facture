@@ -64,11 +64,15 @@ The app features a robust Excel generation engine located in `app/generateExcel.
 
 ## 🏗️ Configuration
 
-The Excel template contains default business information (NIF, Article N°, Address) in `app/generateExcel.js`. To customize it for your business:
+To protect your personal information, the app uses a configuration file for business details. Before running the app, follow these steps:
 
-1. Open `app/generateExcel.js`.
-2. Locate the `worksheetData` array (around line 80).
-3. Update the text values for Name, Address, NIF, and Article Number.
+1.  **Copy the template**:
+    ```bash
+    cp constants/BusinessInfo.example.js constants/BusinessInfo.js
+    ```
+2.  **Fill in your details**: Open `constants/BusinessInfo.js` and update your Name, Address, NIF, etc. 
+
+The `constants/BusinessInfo.js` file is ignored by Git to keep your data private.
 
 ## 📱 Screenshots
 

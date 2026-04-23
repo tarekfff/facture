@@ -80,12 +80,12 @@ const generateAndShareExcel = async (items, totalPrice, date, facturFormat, text
 
     // Title Rows (These will be centered and merged)
     const worksheetData = [
-      [{ v: 'MOHAMED BENZIADA', t: 's', s: { font: { bold: true, sz: 20 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
-      [{ v: 'TAPISSERIE GENERAL', t: 's', s: { font: { bold: true, sz: 16 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
-      [{ v: 'CARTE D\'ARTISAN N°:163810860', t: 's', s: { font: { bold: true, sz: 16 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
-      [{ v: 'Adresse : Cité les Orangers Coop immob Amine 28 Rouiba Alger', t: 's', s: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
-      [{ v: '', t: 's' }, { v: 'NIF: 172116020051417600000', t: 's', s: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'left', vertical: 'center' } } }, { v: '', t: 's' }, { v: '', t: 's' }, { v: '', t: 's' }, { v: '', t: 's' }, { v: 'Tel: 0771417070', t: 's', s: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
-      [{ v: '', t: 's' }, { v: 'N°: ARTICLE :16420470126', t: 's', s: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'left', vertical: 'center' } } }],
+      [{ v: BUSINESS_INFO.name, t: 's', s: { font: { bold: true, sz: 20 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
+      [{ v: BUSINESS_INFO.specialty, t: 's', s: { font: { bold: true, sz: 16 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
+      [{ v: `CARTE D'ARTISAN N°:${BUSINESS_INFO.artisanCard}`, t: 's', s: { font: { bold: true, sz: 16 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
+      [{ v: `Adresse : ${BUSINESS_INFO.address}`, t: 's', s: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
+      [{ v: '', t: 's' }, { v: `NIF: ${BUSINESS_INFO.nif}`, t: 's', s: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'left', vertical: 'center' } } }, { v: '', t: 's' }, { v: '', t: 's' }, { v: '', t: 's' }, { v: '', t: 's' }, { v: `Tel: ${BUSINESS_INFO.tel}`, t: 's', s: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'center', vertical: 'center' } } }],
+      [{ v: '', t: 's' }, { v: `N°: ARTICLE :${BUSINESS_INFO.articleNumber}`, t: 's', s: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'left', vertical: 'center' } } }],
       [], // Empty row for spacing
       [], // Empty row for spacing
       [], // Empty row for spacing
