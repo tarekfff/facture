@@ -1,70 +1,690 @@
-import { Image, StyleSheet, Platform } from 'react-native';
+import { Image, StyleSheet, Platform, ScrollView, TextInput, TouchableOpacity, View, Text, Button, Alert, Keyboard } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import Icon from 'react-native-vector-icons/FontAwesome'; // You can use any icon from FontAwesome
 
-import { HelloWave } from '@/components/HelloWave';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
+
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
+
+
+import Checkbox from 'expo-checkbox';
+import generateAndShareExcel from "@/app/generateExcel";
+import numberToFrench from "@/app/numberToFrench";
+
+
+// Define types for item objects
+type Item = {
+  id: number;
+  name: string | null;
+  quantity: number | null;
+  u: number | null;
+  price: number | null;
+};
+
+
+
+function Home() {
+  return (
+    <SQLiteProvider databaseName="history.db">
+      <HomeScreen />
+    </SQLiteProvider>
+  )
+}
 
 export default function HomeScreen() {
+
+  const db = useSQLiteContext();
+
+
+
+  const [text, setText] = useState<string>(""); // Initialize state with explicit types
+  const [nbr, setNbr] = useState("0"); // Initialize state with explicit types
+
+  const [date, setDate] = useState<Date>(new Date()); // Initialize date as a Date object
+  const [show, setShow] = useState<boolean>(false); // Control date picker visibility
+  const [isFocused, setIsFocused] = useState<boolean>(false); // Track input focus state
+  const [items, setItems] = useState<Item[]>([]); // State for item list, with explicit array of `Item` type
+  const [facturFormat, setFacturFormat] = useState("normal");
+  const [total, setTotal] = useState(0);
+  const [lettre, setLetter] = useState("");
+
+
+  const onChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    const currentDate = selectedDate || date; // Use selected date or keep current date
+    setShow(Platform.OS === 'ios' ? true : false); // Close picker on Android, stay open on iOS
+    setDate(currentDate); // Update date state
+  };
+
+  const showDatePicker = () => {
+    setShow(true); // Display the date picker
+  };
+
+  const formatDate = (date: Date): string => {
+    const day = String(date.getDate()).padStart(2, '0'); // Add leading zero if day < 10
+    const month = String(date.getMonth() + 1).padStart(2, '0'); // Add leading zero if month < 10
+    const year = date.getFullYear(); // Get the full year (yyyy)
+    return `${day}/${month}/${year}`; // Return formatted date
+  };
+
+  const formattedDate = formatDate(date); // Get the formatted date in dd/mm/yyyy format
+
+  // Function to add a new item
+  const addItem = () => {
+    const newItem: Item = {
+      id: items.length + 1, // Ensure unique ID
+      name: null,
+      quantity: null,
+      u: null,
+      price: null
+    };
+    setItems([...items, newItem]); // Add new item by spreading the existing array and adding a new object
+  };
+
+
+  // Function to update an item by id
+  const updateItem = (id: number, newName: string, newQuantity: number | null, newU: number, newpPrice: number) => {
+
+
+    const updatedItems = items.map(item =>
+      item.id === id ? { ...item, name: newName, quantity: newQuantity, U: newU, price: newpPrice } : item
+    );
+    setItems(updatedItems); // Update state with modified array
+    console.log(updatedItems);
+  };
+
+
+
+  const createTwoButtonAlert = (id: number) =>
+    Alert.alert('Supprimer Designation', 'Vous vouller Supprimer ' + items.find(item => item.id === id)?.name, [
+      {
+        text: 'Cancel',
+        onPress: () => console.log('Cancel Pressed'),
+        style: 'cancel',
+      },
+      {
+        text: 'OK', onPress: () => {
+          const updatedItems = items.filter(item => item.id !== id);
+          // Update the state with the new list of items
+          setItems(updatedItems);
+        }
+      },
+    ]);
+
+
+  const deleteItems = (id: number) => {
+
+    createTwoButtonAlert(id);
+
+    console.log(`Deleted item with id: ${id}`);
+  }
+
+  const calculateTotal = () => {
+    return items.reduce((total, item) => {
+      const itemPrice = item.price ?? 0; // Fallback to 0 if price is null or undefined
+      const itemQuantity = item.quantity ?? 0; // Fallback to 0 if quantity is null or undefined
+      return total + (itemPrice * itemQuantity); // Calculate total price for each item and add to the total
+    }, 0);
+  };
+
+  function saveFacture() {
+    console.log(items);
+    generateAndShareExcel(items, total, formatDate(date), facturFormat, text, nbr, db, total);
+  }
+
+
+
+
+  useEffect(() => {
+    async function setup() {
+      try {
+        await db.execAsync(`
+          PRAGMA foreign_keys = ON;
+
+          CREATE TABLE IF NOT EXISTS facture (
+            id INTEGER PRIMARY KEY NOT NULL,
+            doit TEXT NOT NULL,
+            num INTEGER,
+            date DATE,
+            form TEXT CHECK (form IN ("normal", "proformat", "bon")),
+            path TEXT
+          );
+          
+          CREATE TABLE IF NOT EXISTS item (
+            id INTEGER PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL,
+            price INTEGER,
+            quantity INTEGER,
+            u INTEGER,
+            facture_id INTEGER,  -- Foreign key column
+            FOREIGN KEY (facture_id) REFERENCES facture(id) ON DELETE CASCADE
+          );
+        `);
+        // Log the result or set a message to the state
+      } catch (error) {
+        console.error('Error creating table:', error);
+      }
+    }
+
+    setup();
+  }, []);
+
+
+  useEffect(() => {
+    // Calculate total first
+    const newTotal = calculateTotal();
+
+    // Set the total to state
+    setTotal(newTotal);
+
+    // Now, use the updated total value to calculate the letter representation
+    try {
+      setLetter(numberToFrench(newTotal)); // Use newTotal directly here
+    } catch (e) {
+      console.log(e);
+    }
+  }, [items]);
+
+
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({ ios: 'cmd + d', android: 'cmd + m' })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          Tap the Explore tab to learn more about what's included in this starter app.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          When you're ready, run{' '}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+    <ScrollView style={styles.home}>
+      <View style={styles.navbar}>
+        <Text style={styles.title}>
+          Bien Venue !
+        </Text>
+      </View>
+
+
+      {/* facture format choose Input */}
+      <Text style={[styles.label, { marginLeft: 10 }]}>Facture :</Text>
+
+      <View style={styles.containerF}>
+
+
+
+        <TouchableOpacity onPress={() => setFacturFormat("normal")}>
+          <View style={styles.checkboxContainer}>
+            <Checkbox
+              value={(facturFormat == "normal") ?? true}
+              onValueChange={(newValue) => {
+
+                setFacturFormat("normal");
+              }}
+              style={styles.checkbox}
+            />
+            <Text style={styles.labelc}>Normal</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => setFacturFormat("proformat")}>
+
+          <View style={styles.checkboxContainer}>
+            <Checkbox
+              value={(facturFormat == "proformat") ?? true}
+              onValueChange={(newValue) => {
+
+                setFacturFormat("proformat");
+              }}
+              style={styles.checkbox}
+            />
+            <Text style={styles.labelc}>Pro Fotmat</Text>
+          </View>
+
+        </TouchableOpacity>
+
+
+
+        <TouchableOpacity onPress={() => setFacturFormat("bon")}>
+          <View style={styles.checkboxContainer}>
+            <Checkbox
+              value={(facturFormat == "bon") ?? true}
+              onValueChange={(newValue) => {
+
+                setFacturFormat("bon");
+              }}
+              style={styles.checkbox}
+            />
+            <Text style={styles.labelc}>Bon</Text>
+          </View>
+        </TouchableOpacity>
+
+
+      </View>
+
+      <View style={styles.containerS}>
+        <Text style={styles.label}>numéro:</Text>
+        <View style={styles.inputContainerSmall}>
+          <TextInput
+            style={[
+              styles.input,
+              isFocused && styles.inputFocus
+            ]}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            placeholder="N°"
+            placeholderTextColor="#9ca3af"
+            value={nbr}
+            keyboardType="numeric" // Add this prop
+            onChangeText={(text) => {
+              // Ensure only numbers are stored
+
+              setNbr(text);
+            }}
+          />
+
+        </View>
+      </View>
+
+
+      {/* First Input */}
+      <View style={styles.container}>
+        <Text style={styles.label}>Doit :</Text>
+        <View style={styles.inputContainer}>
+          <TextInput
+            style={[
+              styles.input,
+              isFocused && styles.inputFocus // Apply focus style conditionally
+            ]}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            placeholder="Saisir le montant dû de la facture"
+            placeholderTextColor="#9ca3af"
+            value={text}
+            onChangeText={setText}
+          />
+        </View>
+      </View>
+
+      {/* Second Input with Date Picker */}
+      <View style={styles.container}>
+        <Text style={styles.label}>Select Date:</Text>
+
+        <TouchableOpacity
+          style={styles.inputContainer}
+          onPress={showDatePicker} // Open date picker when icon is clicked
+        >
+
+
+
+          <TextInput
+            style={[
+              styles.input,
+              isFocused && styles.inputFocus, // Apply focus style conditionally
+            ]}
+            placeholder="Select a date"
+            value={formattedDate} // Display the formatted date in the input
+            editable={false} // Disable manual editing of the input
+          />
+
+          <Icon name="calendar" size={20} color="#6B7280" />
+
+
+        </TouchableOpacity>
+
+        {show && (
+          <DateTimePicker
+            testID="dateTimePicker"
+            value={date}
+            mode="date"
+            display="default"
+            onChange={onChange}
+          />
+        )}
+      </View>
+
+      {
+        items.map(item => (
+
+          < View key={item.id} style={styles.items} >
+            <View style={styles.container}>
+              <Text style={styles.label}>Désignation des ouvrages :</Text>
+              <View style={styles.inputContainerSmall}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    isFocused && styles.inputFocus
+                  ]}
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                  placeholder="D des ouvrages :"
+                  placeholderTextColor="#9ca3af"
+                  value={item.name ?? undefined}
+                  onChangeText={(text) => updateItem(item.id, text, item.quantity, item.u, item.price)}
+                />
+              </View>
+            </View>
+
+            <View style={styles.containerS}>
+              <Text style={styles.label}>Quantity:</Text>
+              <View style={styles.inputContainerSmall}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    isFocused && styles.inputFocus
+                  ]}
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                  placeholder="Qte"
+                  placeholderTextColor="#9ca3af"
+                  keyboardType="numeric" // Add this prop
+
+                  value={item.quantity ? String(item.quantity) : undefined}
+                  onChangeText={(text) => {
+                    // Parse the text to a number and update the item
+                    const isValidNumber = !isNaN(Number(text)) && text.trim() !== "";
+
+                    // If valid, parse the number, otherwise set it to null or handle the invalid case
+                    const parsedQuantity = isValidNumber ? parseInt(text, 10) : null;
+
+
+
+                    updateItem(item.id, item.name, parsedQuantity, item.u, item.price);
+                  }}
+                />
+              </View>
+            </View>
+
+            <View style={styles.containerS}>
+              <Text style={styles.label}>U:</Text>
+              <View style={styles.inputContainerSmall}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    isFocused && styles.inputFocus
+                  ]}
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                  placeholder="u"
+                  value={item.u ? String(item.u) : undefined}
+                  keyboardType="numeric" // Add this prop
+                  onChangeText={(text) => {
+                    // Parse the text to a number and update the item
+                    const isValidNumber = !isNaN(Number(text)) && text.trim() !== "";
+
+                    // If valid, parse the number, otherwise set it to null or handle the invalid case
+                    const parsedU = isValidNumber ? parseInt(text, 10) : null;
+                    updateItem(item.id, item.name, item.quantity, parsedU, item.price);
+                  }}
+                />
+              </View>
+            </View>
+
+            <View style={styles.containerS}>
+              <Text style={styles.label}>Price:</Text>
+              <View style={styles.inputContainerSmall}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    isFocused && styles.inputFocus
+                  ]}
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                  placeholder="Montant"
+                  placeholderTextColor="#9ca3af"
+                  keyboardType="numeric" // Add this prop
+                  value={item.price ? String(item.price) : undefined}
+                  onChangeText={(text) => {
+                    // Parse the text to a number and update the item
+                    const isValidNumber = !isNaN(Number(text)) && text.trim() !== "";
+
+                    // If valid, parse the number, otherwise set it to null or handle the invalid case
+                    const parsedPrice = isValidNumber ? parseInt(text, 10) : null;
+                    updateItem(item.id, item.name, item.quantity, item.u, parsedPrice);
+                  }}
+
+                />
+              </View>
+            </View>
+
+            <View style={styles.containerS}>
+              <View style={styles.containerSF}>
+                <Text style={styles.label}>Price Of element:</Text>
+                <Text style={styles.label}>
+                  {(item.price && item.quantity) ? (item.price * item.quantity) : 0} DA
+                </Text>
+              </View>
+
+              <View>
+                <TouchableOpacity onPress={() => deleteItems(item.id)}>
+                  <Icon name="trash" size={30} color="red" />
+                </TouchableOpacity>
+
+              </View>
+
+
+            </View>
+
+
+          </View>
+        ))
+      }
+
+
+
+      <View style={styles.containerB}>
+        <View style={styles.containerFi2}>
+          <TouchableOpacity style={styles.addBtnContainer2} onPress={() => {
+            Keyboard.dismiss();
+            addItem()
+          }
+          }>
+            <Text style={styles.addBtnText}>
+              +
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.label}> Total : {total} DA</Text>
+      </View>
+
+
+      {/* lETTRE Input */}
+      <View style={styles.container}>
+        <Text style={styles.label}>Chiffre en lettres :</Text>
+        <View style={styles.inputContainer}>
+          <TextInput
+            style={[
+              styles.input,
+              isFocused && styles.inputFocus // Apply focus style conditionally
+            ]}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            placeholder="Saisir chiffre en lettres"
+            placeholderTextColor="#9ca3af"
+            value={lettre}
+            onChangeText={setLetter}
+          />
+        </View>
+      </View>
+
+
+      <View style={styles.containerFi}>
+        <TouchableOpacity style={styles.addBtnContainer} onPress={() => saveFacture()}>
+          <Text style={styles.addBtnText}>
+            Suavegarder et Partager
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+    </ScrollView >
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  items: {
+    backgroundColor: "#fff",
+    padding: 10,
+    marginBottom: 20,
+  },
+  navbar: {
+    paddingVertical: 15,
+    paddingHorizontal: 10,
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 5,
+    alignItems: 'center',
+  },
+  title: {
+    fontSize: 23,
+    fontWeight: 'bold',
+  },
+
+  checkboxContainer: {
+
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    marginBottom: 0,
+    gap: 2,
   },
-  stepContainer: {
-    gap: 8,
+  checkbox: {
+    alignSelf: 'center',
+  },
+
+
+  containerF: {
+    marginBottom: 5,
+    flexDirection: 'row',
+    flexWrap: 'wrap',  // Allow wrapping of items
+    padding: 10,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+    maxHeight: 200, // Max height for 2 rows
+
+  },
+
+
+  container: {
+    marginBottom: 5,
+    flexDirection: 'column',
+    padding: 10,
+    alignItems: 'flex-start',
+  },
+  containerS: {
+    marginBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: "space-between",
+    padding: 10,
+
+
+  },
+
+  containerSF: {
+
+    flexDirection: 'row',
+    alignItems: 'center',
+
+    flex: 0.9,
+  },
+
+  containerB: {
+    margin: 20,
+    flexDirection: 'row',
+    justifyContent: "space-between",
+    alignItems: 'center',
+  },
+
+  containerFi2: {
+
+    width: 50,
+    height: 50,
+    backgroundColor: "#60a5fa",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#60a5fa',
+  },
+  containerFi: {
+    margin: 20,
+
+    backgroundColor: "#60a5fa",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#60a5fa',
+  },
+  addBtnContainer: {
+    flex: 1,
+    alignItems: 'center',
+    width: "100%",
+    height: "100%",
+    justifyContent: 'center',
+    padding: 16,
+
+  },
+
+  addBtnContainer2: {
+    flex: 1,
+    alignItems: 'center',
+    width: "100%",
+    height: "100%",
+    justifyContent: 'center',
+
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#60a5fa',
+  },
+
+  addBtnText: {
+    fontSize: 22,
+    color: "#fff",
+  },
+
+  label: {
+    fontSize: 18,
+    fontWeight: '500',
+    color: '#1f2937',
     marginBottom: 8,
+    flex: 0.4,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  labelc: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#1f2937',
+    marginBottom: 0,
+    flex: 0,
   },
+
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    flex: 1,
+    backgroundColor: '#f9fafb',
+    borderWidth: 1.3,
+    borderColor: '#38bdf8',
+  },
+  inputContainerSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+
+    borderRadius: 8,
+    paddingHorizontal: 5,
+    paddingVertical: 5,
+    flex: 1,
+
+    backgroundColor: '#f9fafb',
+    borderWidth: 1,
+    borderColor: '#38bdf8',
+  },
+  input: {
+    flex: 1,
+    fontSize: 21,
+    color: '#1f2937',
+    paddingVertical: 10,
+
+  },
+  inputFocus: {
+    borderColor: '#3b82f6',
+  },
+  iconContainer: {
+    paddingHorizontal: 10,
+  },
+
+  home: {},
 });
+
